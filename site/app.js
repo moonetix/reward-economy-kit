@@ -102,7 +102,7 @@ function row(k, v, cls = '') {
   return `<div class="${cls}"><dt>${k}</dt><dd>${v}</dd></div>`;
 }
 
-function compute(heroName) {
+function compute() {
   const v = read();
   const calls = [];
   const call = (text, fn) => {
@@ -149,10 +149,9 @@ function compute(heroName) {
     return;
   }
 
-  const modes = ROUNDING_MODES.map((m) => {
-    const p = pointsForPayout(payout, { ...config, rounding: m }, { bonusBps });
-    return `<li class="${m === currency.rounding ? 'on' : ''}"><span>${m}</span><b>${pts(p)}</b></li>`;
-  }).join('');
+  const modes = ROUNDING_MODES.map((m) => [m, pointsForPayout(payout, { ...config, rounding: m }, { bonusBps })]);
+  const on = (m) => (m === currency.rounding ? ' class="on"' : '');
+  const modeTable = `<table class="modes"><thead><tr>${modes.map(([m]) => `<th scope="col"${on(m)}>${m}${m === currency.rounding ? '<span class="sr">, selected</span>' : ''}</th>`).join('')}</tr></thead><tbody><tr>${modes.map(([m, p]) => `<td${on(m)}>${pts(p)}</td>`).join('')}</tr></tbody></table>`;
   let fine = null;
   try {
     fine = call(`pointsForPayout(${show(payout)}, { ...config, decimals: 6, rounding: "floor" }, { bonusBps: ${bonusBps} })`, () => pointsForPayout(payout, { ...config, decimals: 6, rounding: 'floor' }, { bonusBps }));
@@ -186,10 +185,6 @@ function compute(heroName) {
     <h4>Split of this ${usd(payout)} payout</h4>
     ${split}`;
   $('receipt').innerHTML = receipt;
-  if (heroName) {
-    $('hero-name').textContent = heroName;
-    $('hero-preview').innerHTML = receipt;
-  }
   for (const el of document.querySelectorAll('.split [data-w]')) el.style.width = `${el.dataset.w}%`;
 
   $('credit').innerHTML = `
@@ -199,7 +194,7 @@ function compute(heroName) {
       ${row(`Credited, ${esc(currency.rounding)}`, `<b>${pts(credited)}</b> ${word(credited)}`)}
     </dl>
     <p class="small muted">The same credit in each rounding mode:</p>
-    <ul class="modes">${modes}</ul>`;
+    ${modeTable}`;
 
   renderWhy(v, fine, bonusBps);
 
@@ -254,7 +249,7 @@ function compute(heroName) {
     }
     const line = (label, r) => `<tr><th scope="row">${label}</th><td class="r">${usd(r.valuePer1000PointsMicros)}</td><td class="r">${usd(r.revenuePer1000PointsMicros)}</td><td class="r">${formatUnits(r.effectiveUserShareBps, 2)}%${r.exceedsRevenue ? ' <span class="tag bad">exceeds revenue</span>' : ''}</td></tr>`;
     $('infl').innerHTML = `
-      <table><thead><tr><th scope="col">1,000 points</th><th scope="col" class="r">Value</th><th scope="col" class="r">Payout behind</th><th scope="col" class="r">Share</th></tr></thead>
+      <table class="tbl"><thead><tr><th scope="col">1,000 points</th><th scope="col" class="r">Value</th><th scope="col" class="r">Payout behind</th><th scope="col" class="r">Share</th></tr></thead>
       <tbody>${line('At cash-out rate', plain)}${card ? line('As this reward', card) : ''}</tbody></table>
       <p class="small muted">Above 100% you pay users more than the offers earned.</p>`;
   } catch (e) {
@@ -286,13 +281,11 @@ function renderWhy(v, fine, bonusBps) {
   $('why-mine').innerHTML = `Your inputs as one floating point expression: <code>${esc(String(f))}</code>. Exact, from the library: <code>${group(formatUnits(fine, 6))}</code>.`;
 }
 
-const TICK = '<svg class="ic tick" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>';
-
 function markPreset(i) {
   for (const b of $('presets').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.i === String(i)));
 }
 
-$('presets').innerHTML = PRESETS.map((p, i) => `<button class="btn" type="button" data-i="${i}" aria-pressed="${i === 0}">${TICK}${esc(p.label)}</button>`).join('');
+$('presets').innerHTML = PRESETS.map((p, i) => `<button class="opt" type="button" data-i="${i}" aria-pressed="${i === 0}">${esc(p.label)}</button>`).join('');
 $('presets').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-i]');
   if (!b) return;
@@ -311,4 +304,4 @@ $('form').addEventListener('submit', (ev) => ev.preventDefault());
 
 fill(BASE);
 $('hint').textContent = PRESETS[0].hint;
-compute(PRESETS[0].label);
+compute();
